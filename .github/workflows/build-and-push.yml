@@ -1,0 +1,60 @@
+name: Build and Push Docker Images to Docker Hub
+
+on:
+  push:
+    branches: [ "main", "master" ] # Запуск при пуше в main или master
+  workflow_dispatch:               # Возможность запустить вручную из интерфейса GitHub
+
+env:
+  REGISTRY: docker.io
+
+  IMAGE_NAME_A: trzvostbb/pr-pern-service-a
+  IMAGE_NAME_B: tresvostbb/pr-pern-service-b
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # Нужно для пуша в GitHub Container Registry, если понадобится
+
+    steps:
+      # 1. Клонируем репозиторий
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Логинимся в Docker Hub с помощью сохраненных секретов
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # 3. Собираем и пушим образ service-a
+      - name: Build and push Service A
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend/service-a  # Путь к папке с Dockerfile сервиса A
+          push: true                     # Автоматически пушить после сборки
+          tags: ${{ env.IMAGE_NAME_A }}:latest
+          # Настоятельно рекомендую добавить кеширование для ускорения сборки
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 4. Собираем и пушим образ service-b
+      - name: Build and push Service B
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend/service-b
+          push: true
+          tags: ${{ env.IMAGE_NAME_B }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # (Опционально) 5. Собираем и пушим образ frontend, если нужен
+      # - name: Build and push Frontend
+      #   uses: docker/build-push-action@v5
+      #   with:
+      #     context: ./frontend
+      #     push: true
+      #     tags: bryn1roll/pr-pern-frontend:latest
